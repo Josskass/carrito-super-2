@@ -40,6 +40,10 @@
   .money input{padding-left:24px}
   .over{justify-self:end;background:#7f1d1d;border:1px solid var(--danger);color:#fee2e2;padding:6px 10px;border-radius:999px;font-weight:700;white-space:nowrap}
   .over b{color:#fff}
+  .over.available{background:transparent;border-color:var(--line);color:#fff}
+  .over.available b{color:#fff}
+  .confirm-description{color:var(--ink);line-height:1.5;margin:0 0 8px}
+  .confirm-warning{color:var(--mut);font-size:.9rem;line-height:1.45;margin:0}
   @media (max-width:559px){ .budget-line{grid-template-columns:1fr auto} .over{grid-column:1/-1; justify-self:end; margin-top:6px} }
 
   table{width:100%;border-collapse:collapse;margin-top:8px;table-layout:fixed}
@@ -134,7 +138,7 @@
         <input id="budget" type="text" inputmode="numeric" placeholder="">
       </div>
       <button id="saveBudget" class="ghost">Guardar</button>
-      <div id="overMsg" class="over" hidden>Te pasaste: <b id="overAmount">$0</b></div>
+      <div id="overMsg" class="over" hidden><span id="budgetStatusLabel">Te pasaste:</span> <b id="overAmount">$0</b></div>
     </div>
 
     <div id="finalizeMain" class="finalize-row hidden">
@@ -207,6 +211,17 @@
     <div class="edit-buttons"><button id="cancelEdit" type="button" class="ghost">Cancelar</button><button id="saveEdit" type="button" class="ok" style="width:auto">Guardar</button></div>
   </div>
 </div>
+<div id="checkoutOverlay" class="edit-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="checkoutConfirmTitle" aria-describedby="checkoutConfirmText">
+  <div class="edit-panel">
+    <h3 id="checkoutConfirmTitle">¿Finalizar compra?</h3>
+    <p id="checkoutConfirmText" class="confirm-description">Se guardará la compra en el historial y se limpiará la lista de compra actual.</p>
+    <p id="checkoutPendingNote" class="confirm-warning hidden"></p>
+    <div class="edit-buttons">
+      <button id="cancelCheckout" type="button" class="ghost">Cancelar</button>
+      <button id="confirmCheckout" type="button" class="ok" style="width:auto">Sí, finalizar</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const CART_KEY='carrito21_pruebas_cart_v1', HISTORY_KEY='carrito21_pruebas_history_v1';
@@ -250,8 +265,12 @@ function recalc(){
  const sum=data.reduce((a,x)=>a+Number(x.u)*Number(x.q),0);
  $('cartTotal').textContent=CLP(sum);$('totalInline').textContent=CLP(sum);
  $('finalizeMain').classList.toggle('hidden',!data.length);
- const budget=getBudget();paintBudgetInput(budget);const over=sum-budget,overNow=budget>0&&over>0;
- $('overMsg').hidden=!overNow;if(overNow)$('overAmount').textContent=CLP(over);
+ const budget=getBudget();paintBudgetInput(budget);const difference=sum-budget,overNow=budget>0&&difference>0;
+ const budgetSet=budget>0;
+ $('overMsg').hidden=!budgetSet;
+ $('overMsg').classList.toggle('available',budgetSet&&!overNow);
+ $('budgetStatusLabel').textContent=overNow?'Te pasaste:':'Disponible:';
+ if(budgetSet)$('overAmount').textContent=CLP(Math.abs(difference));
  ['cartTotal','totalInline'].forEach(id=>{$(id).classList.toggle('over-txt',overNow);$(id).classList.toggle('over-chip',overNow);});
  $('cartCount').textContent=`(${data.length})`;paintPending();
 }
@@ -324,8 +343,21 @@ $('cancelEdit').onclick=closeEdit;$('saveEdit').onclick=saveEdit;
 $('editValue').onkeydown=e=>{if(e.key==='Enter')saveEdit();else if(e.key==='Escape')closeEdit();};
 $('editOverlay').onclick=e=>{if(e.target===$('editOverlay'))closeEdit();};
 function checkout(){
+ // Confirmar siempre antes de limpiar los productos: también si no quedan pendientes.
  if(!data.length)return toast('El carrito está vacío');
- if(pending.length&&!confirm(`Quedan ${pending.length} productos pendientes. ¿Finalizar solo con los recogidos?`))return;
+ const note=$('checkoutPendingNote');
+ note.textContent=pending.length?`Quedan ${pending.length} productos pendientes. Solo se guardarán los recogidos.`:'';
+ note.classList.toggle('hidden',!pending.length);
+ $('checkoutOverlay').classList.remove('hidden');
+ $('cancelCheckout').focus();
+}
+function closeCheckoutConfirmation(){
+ $('checkoutOverlay').classList.add('hidden');
+}
+function executeCheckout(){
+ if($('checkoutOverlay').classList.contains('hidden'))return;
+ closeCheckoutConfirmation();
+ if(!data.length)return;
  let items=data.map(x=>({...x})),total=items.reduce((a,x)=>a+x.u*x.q,0);
  history.unshift({date:new Date().toISOString(),items,total});
  items.forEach(x=>updateFavorite(x.p,x.u,x.q));chosenFavorites.clear();
@@ -404,6 +436,10 @@ $('favNone').onclick=()=>{chosenFavorites.clear();paintFavorites();};
 $('addSelectedFav').onclick=()=>{let added=0;[...chosenFavorites].sort((a,b)=>a-b).forEach(i=>{if(favorites[i])added+=Number(addPending(favorites[i].p));});chosenFavorites.clear();show('view-prepare');toast(added?`✅ ${added} productos a tu lista`:'No se agregaron productos');};
 $('histList').onclick=e=>{let b=e.target.closest('[data-hdel]');if(!b)return;let i=+b.dataset.hdel;if(confirm('¿Eliminar esta compra del historial? No se puede deshacer.')){history.splice(i,1);localStorage.setItem(HISTORY_KEY,JSON.stringify(history));paintHistory();}};
 $('checkout').onclick=checkout;$('checkoutMain').onclick=checkout;
+$('cancelCheckout').onclick=closeCheckoutConfirmation;
+$('confirmCheckout').onclick=executeCheckout;
+$('checkoutOverlay').onclick=e=>{if(e.target===$('checkoutOverlay'))closeCheckoutConfirmation();};
+$('checkoutOverlay').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeCheckoutConfirmation();}else if(e.key==='Enter'){e.preventDefault();executeCheckout();}};
 $('saveBudget').onclick=()=>{let v=parseBudgetInput();setBudget(v);paintBudgetInput(v);recalc();toast(v>0?`✅ Presupuesto: ${CLP(v)}`:'Presupuesto borrado');};
 $('saveBudgetCfg').onclick=()=>{let v=Number($('cfgBudget').value)||0;setBudget(Math.max(0,v));recalc();toast('✅ Presupuesto guardado');};
 $('exportData').onclick=exportBackup;$('shareBackup').onclick=shareBackup;$('importData').onclick=()=>$('importFile').click();

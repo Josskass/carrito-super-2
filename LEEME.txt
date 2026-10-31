@@ -1,7 +1,11 @@
-Carrito del Súper 2.1.5 — Ajuste visual.
+Carrito del Súper 2.1.6 — VERSIÓN DE PRUEBAS
 
-CAMBIO: se añadió espacio inferior a la vista Habituales, evitando que el botón flotante «Ver carrito» tape «Agregar seleccionados a la lista».
+Base oficial: versión 2.1.5 estable (sin modificar).
 
-SIN CAMBIOS: comportamiento del carrito, productos, habituales, historial, exportación, imágenes de ícono y demás funciones.
+Cambios únicos:
+1. Confirmación siempre antes de finalizar (y aviso de pendientes integrado).
+2. Presupuesto restante en blanco en el espacio del exceso; exceso en rojo.
 
-Subir los 6 archivos al repositorio oficial en la rama main, reemplazando los existentes. No desinstalar la app. Antes de actualizar, guardar un respaldo desde la aplicación.
+No se modificaron las claves de almacenamiento, manifest ni los iconos.
+
+IMPORTANTE: probar primero en repositorio de pruebas, sin reemplazar de inmediato la 2.1.5 oficial.
