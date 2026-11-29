@@ -86,6 +86,54 @@
   /* Espacio para que el boton flotante no tape los controles finales en Preparar compra ni Habituales. */
   #view-prepare, #view-favorites{padding-bottom:120px}
 
+  /* 2.1.7c: dos paneles REALES en una ventana independiente del scroll de pagina.
+     Panel de saldo arriba; SOLO el area inferior desplaza los productos. */
+  body.cart-mode{overflow:hidden}
+  #view-cart:not(.hidden){
+    position:fixed;
+    top:var(--cart-top, 60px);
+    bottom:12px;
+    left:50%;transform:translateX(-50%);
+    width:min(760px, calc(100% - 24px));
+    margin:0;
+    display:flex;flex-direction:column;
+    overflow:hidden;
+    background:var(--card);
+    isolation:isolate;
+    z-index:10;
+  }
+  .cart-scroll-body{
+    min-height:0;
+    flex:1 1 0;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    padding-bottom:16px;
+  }
+  .cart-balance-sticky{
+    position:static;
+    flex:0 0 auto;
+    z-index:auto;
+    margin:10px 0 12px;padding:10px 12px;
+    background:#172338;border:1px solid #334155;border-radius:12px;
+    box-shadow:0 5px 18px rgba(0,0,0,.32);
+  }
+  /* 2.1.7d: encabezados adhesivos limitados a cada sección del panel inferior.
+     El saldo conserva su propio espacio fijo; los títulos no flotan sobre él. */
+  .cart-scroll-body .cart-section{position:relative}
+  .cart-scroll-body .cart-section-title{
+    position:sticky;top:0;z-index:3;
+    background:var(--card);
+    padding:10px 0 9px;
+    margin:0;
+    border-bottom:1px solid var(--line);
+  }
+  .cart-balance-label{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:#cbd5e1;font-weight:750}
+  .cart-balance-amount{font-weight:850;font-size:clamp(1.25rem,5.2vw,1.65rem);line-height:1.25;color:#fff;margin:2px 0}
+  .cart-balance-amount.exceeded{color:#f87171}
+  .cart-balance-meta{font-size:.78rem;color:#cbd5e1;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
   /* FAB flotante “Ver carrito” */
   .fab{
     position:fixed; right:16px; bottom:16px;
@@ -170,11 +218,21 @@
 
   <section id="view-cart" class="card hidden">
     <div style="color:#94a3b8;margin-bottom:6px">🧺 Carrito</div>
-    <div id="pendingShopping">
-      <div class="section-head">📝 Pendientes (<span id="pendingCount">0</span>)</div>
+    <div id="cartBalanceSticky" class="cart-balance-sticky" role="status" aria-live="polite">
+      <div id="cartBalanceLabel" class="cart-balance-label">Saldo disponible</div>
+      <div id="cartBalanceAmount" class="cart-balance-amount">$0</div>
+      <div class="cart-balance-meta">
+        <span id="cartBalanceBudget">Presupuesto: —</span>
+        <span id="cartBalanceSpent">Compra: $0</span>
+      </div>
+    </div>
+    <div id="cartScrollBody" class="cart-scroll-body" tabindex="0" aria-label="Productos del carrito">
+    <div id="pendingShopping" class="cart-section">
+      <div class="section-head cart-section-title">📝 Pendientes (<span id="pendingCount">0</span>)</div>
       <div id="pendingItems"></div>
     </div>
-    <div class="section-head">✅ En el carro físico</div>
+    <div id="physicalShopping" class="cart-section">
+    <div class="section-head cart-section-title">✅ En el carro físico</div>
     <div class="table-wrap"><table class="cart-table">
       <thead><tr><th>Producto</th><th class="right">Precio/U</th><th class="right">Cant</th><th class="right">Total</th><th></th></tr></thead>
       <tbody id="cartBody"></tbody>
@@ -186,6 +244,8 @@
       </div>
     </div>
     <div class="note">* Puede variar en caja por ofertas y promociones.</div>
+    </div><!-- physicalShopping: titulo y productos en una misma seccion -->
+    </div><!-- cartScrollBody: solo esta zona se desplaza -->
   </section>
 
   <section id="view-settings" class="card hidden">
@@ -271,6 +331,12 @@ function recalc(){
  $('overMsg').classList.toggle('available',budgetSet&&!overNow);
  $('budgetStatusLabel').textContent=overNow?'Te pasaste:':'Disponible:';
  if(budgetSet)$('overAmount').textContent=CLP(Math.abs(difference));
+ // Indicador fijo de Carrito: mismo presupuesto y suma del calculo actual.
+ $('cartBalanceSpent').textContent=`Compra: ${CLP(sum)}`;
+ $('cartBalanceBudget').textContent=budgetSet?`Presupuesto: ${CLP(budget)}`:'Presupuesto: sin definir';
+ $('cartBalanceLabel').textContent=!budgetSet?'Presupuesto no definido':(overNow?'Te pasaste:':'Saldo disponible');
+ $('cartBalanceAmount').textContent=budgetSet?CLP(Math.abs(difference)):'—';
+ $('cartBalanceAmount').classList.toggle('exceeded',overNow);
  ['cartTotal','totalInline'].forEach(id=>{$(id).classList.toggle('over-txt',overNow);$(id).classList.toggle('over-chip',overNow);});
  $('cartCount').textContent=`(${data.length})`;paintPending();
 }
@@ -406,12 +472,24 @@ async function importBackup(file){
  recalc();paintHistory();paintFavorites();$('cfgBudget').value=getBudget()||'';toast('✅ Respaldo importado');
  }catch(e){alert('No se pudo importar: '+e.message)}finally{$('importFile').value='';}
 }
+// Posiciona el panel completo BAJO la cabecera. No usa scroll de pagina.
+// El saldo ocupa una zona real; solo la lista interior puede desplazarse.
+function sizeCartViewport(){
+ const panel=$('view-cart');
+ if(panel.classList.contains('hidden'))return;
+ const header=document.querySelector('.top');
+ const top=Math.max(12, Math.ceil(header.getBoundingClientRect().bottom+8));
+ panel.style.setProperty('--cart-top',top+'px');
+}
+window.addEventListener('resize',sizeCartViewport);
 function show(id){
  ['view-form','view-cart','view-settings','view-history','view-prepare','view-favorites'].forEach(k=>$(k).classList.add('hidden'));
  $(id).classList.remove('hidden');$('btnBack').classList.toggle('hidden',id==='view-form');
  $('btnBack').textContent=id==='view-cart'?'← Seguir comprando':'← Volver';
+ document.body.classList.toggle('cart-mode',id==='view-cart');
  $('openCart').classList.toggle('hidden',id==='view-cart');
  if(id==='view-favorites')paintFavorites();if(id==='view-prepare'||id==='view-cart')paintPending();
+ if(id==='view-cart'){window.scrollTo(0,0);requestAnimationFrame(()=>{sizeCartViewport();$('cartScrollBody').scrollTop=0;});}
 }
 $('add').onclick=addItem;$('openCart').onclick=()=>show('view-cart');
 $('openPrepare').onclick=()=>show('view-prepare');$('openFavorites').onclick=()=>{fromFavorites='view-form';show('view-favorites');};

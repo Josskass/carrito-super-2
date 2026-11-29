@@ -1,11 +1,5 @@
-Carrito del Súper 2.1.6 — VERSIÓN DE PRUEBAS
-
-Base oficial: versión 2.1.5 estable (sin modificar).
-
-Cambios únicos:
-1. Confirmación siempre antes de finalizar (y aviso de pendientes integrado).
-2. Presupuesto restante en blanco en el espacio del exceso; exceso en rojo.
-
-No se modificaron las claves de almacenamiento, manifest ni los iconos.
-
-IMPORTANTE: probar primero en repositorio de pruebas, sin reemplazar de inmediato la 2.1.5 oficial.
+Carrito del Súper 2.1.7d — PRUEBAS
+Base: 2.1.7c, dos paneles separados.
+Cambio exclusivamente visual: los títulos verdes Pendientes y En el carro físico permanecen visibles en el borde superior de su respectiva sección mientras se desplazan sus productos.
+Sin cambios en los cálculos, la lógica de compras ni el almacenamiento.
+Probar primero en GitHub de pruebas, no en el repositorio oficial.
